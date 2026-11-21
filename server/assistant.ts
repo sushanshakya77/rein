@@ -204,7 +204,7 @@ export const startAssistant = ({ dir, host, tools, aiHelper, broadcast }: Option
     const texts = new Map<string, AssistantItem & { kind: "text" }>()
     for await (const part of result.fullStream) {
       if (part.type === "text-start") {
-        const item = { kind: "text" as const, id: crypto.randomUUID(), text: "" }
+        const item = { kind: "text" as const, id: crypto.randomUUID(), text: "", engine }
         texts.set(part.id, item)
         upsert(chat, item)
       }
@@ -230,7 +230,7 @@ export const startAssistant = ({ dir, host, tools, aiHelper, broadcast }: Option
       tools: tools.filter((t) => t.onDevice),
       onDelta: (text) => {
         if (!item) {
-          item = { kind: "text", id: crypto.randomUUID(), text: "" }
+          item = { kind: "text", id: crypto.randomUUID(), text: "", engine: "onDevice" }
           upsert(chat, item)
         }
         item.text += text

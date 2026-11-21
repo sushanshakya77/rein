@@ -1,23 +1,31 @@
 import { useEffect, useRef, useState } from "react"
-import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Sparkles, Square, Trash2 } from "lucide-react"
+import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Monitor, Play, Sparkles, Square, Trash2, Volume2, Zap, type LucideIcon } from "lucide-react"
 import type { Answer, ChatStatus, Engine } from "shared"
+import { EngineIcon } from "@/components/EngineIcon"
 import { Button } from "@/components/ui/button"
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Textarea } from "@/components/ui/textarea"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useRemote } from "@/lib/remote"
 import { ENGINE_NAMES, newChatId, useChat, useEngine } from "@/lib/useAssistant"
 import { updateSettings } from "@/lib/useSettings"
 import { useVisibleArea } from "@/lib/useVisibleArea"
 import { Item } from "./AssistantItems"
 
-const STARTERS: { text: string; fill?: boolean; vision?: boolean }[] = [
-  { text: "Set the volume to 30" },
-  { text: "Open YouTube and play some lo-fi" },
-  { text: "Make a button that ", fill: true },
-  { text: "What's on my screen?", vision: true },
+const STARTERS: { text: string; icon: LucideIcon; color: string; fill?: boolean; vision?: boolean }[] = [
+  { text: "Set the volume to 30", icon: Volume2, color: "#F59E0B" },
+  { text: "Open YouTube and play some lo-fi", icon: Play, color: "#EF4444" },
+  { text: "Make a button that ", icon: Zap, color: "#FF5A1F", fill: true },
+  { text: "What's on my screen?", icon: Monitor, color: "#8B5CF6", vision: true },
 ]
+
+const ENGINE_HINTS: Record<Engine, string> = {
+  onDevice: "Free and private, on your Mac",
+  anthropic: "Your Anthropic key",
+  openai: "Your OpenAI key",
+  google: "Your Google key",
+  openrouter: "Your OpenRouter key",
+}
 
 const STATUS_TEXT: Partial<Record<ChatStatus, string>> = { working: "Working…", needsYou: "Needs you" }
 // the transcript follows new output unless the user has scrolled up to read
@@ -44,9 +52,26 @@ const EnginePicker = ({ engine, open, onOpenChange }: { engine: Engine; open: bo
       <DrawerContent>
         <DrawerHeader><DrawerTitle>Assistant model</DrawerTitle></DrawerHeader>
         <div className="flex flex-col gap-12 px-24 pb-24">
-          <ToggleGroup value={[engine]} onValueChange={(v) => v[0] && updateSettings({ assistantEngine: v[0] as Engine })}>
-            {assistant.engines.map((e) => <ToggleGroupItem key={e} value={e}>{ENGINE_NAMES[e]}</ToggleGroupItem>)}
-          </ToggleGroup>
+          <div className="flex flex-col divide-y divide-border-tertiary overflow-hidden rounded-20 bg-background-secondary">
+            {assistant.engines.map((e) => (
+              <button
+                key={e}
+                type="button"
+                className="flex items-center gap-12 px-16 py-12 text-left active:bg-background-tertiary"
+                onClick={() => {
+                  updateSettings({ assistantEngine: e })
+                  onOpenChange(false)
+                }}
+              >
+                <EngineIcon engine={e} className="size-32" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-body-bold">{ENGINE_NAMES[e]}</span>
+                  <span className="text-caption text-text-tertiary">{ENGINE_HINTS[e]}</span>
+                </span>
+                {e === engine && <Check className="size-20 text-text-primary" />}
+              </button>
+            ))}
+          </div>
           <p className="text-caption text-text-tertiary">
             On-device runs on your Mac and nothing leaves it. Cloud models use your own API key, and your messages and screenshots go to that provider.
           </p>
@@ -65,7 +90,10 @@ const Home = ({ engine, onStart, onOpen }: { engine: Engine; onStart: (text: str
         <p className="text-compact-bold text-text-secondary">Try</p>
         <div className="flex flex-wrap gap-8">
           {starters.map((s) => (
-            <Button key={s.text} variant="secondary" size="sm" className="rounded-full" onClick={() => onStart(s.text, s.fill)}>
+            <Button key={s.text} variant="secondary" size="sm" className="rounded-full pl-6" onClick={() => onStart(s.text, s.fill)}>
+              <span className="inline-flex size-24 items-center justify-center rounded-full" style={{ background: s.color }}>
+                <s.icon className="size-14 text-[#fff]" />
+              </span>
               {s.fill ? `${s.text.trim()}…` : s.text}
             </Button>
           ))}
@@ -77,6 +105,7 @@ const Home = ({ engine, onStart, onOpen }: { engine: Engine; onStart: (text: str
           <div className="flex flex-col divide-y divide-border-tertiary overflow-hidden rounded-20 bg-background-secondary">
             {chats.map((chat) => (
               <button key={chat.id} type="button" className="flex items-center gap-12 px-16 py-12 text-left active:bg-background-tertiary compact:py-10" onClick={() => onOpen(chat.id)}>
+                <EngineIcon engine={chat.engine} className="size-28" />
                 <span className="min-w-0 flex-1 truncate text-body">{chat.title}</span>
                 {STATUS_TEXT[chat.status] && <span className="text-caption-bold text-(--accent)">{STATUS_TEXT[chat.status]}</span>}
                 <ChevronRight className="size-16 shrink-0 text-text-tertiary" />
@@ -190,7 +219,11 @@ export const Assistant = () => {
           <h2 className="text-body-bold">Assistant</h2>
         )}
         <span className="flex-1" />
-        <Button variant="secondary" size="sm" className="rounded-full" onClick={() => setPicking(true)}>{ENGINE_NAMES[engine]} <ChevronDown /></Button>
+        <Button variant="secondary" size="sm" className="rounded-full pl-6" onClick={() => setPicking(true)}>
+          <EngineIcon engine={engine} className="size-24" />
+          {ENGINE_NAMES[engine]}
+          <ChevronDown />
+        </Button>
         {chat && !working && <Button variant="ghost" size="icon" aria-label="Delete chat" onClick={remove}><Trash2 /></Button>}
       </div>
       {chat ? <Transcript id={chat} /> : <div className="min-h-0 flex-1 overflow-y-auto"><Home engine={engine} onStart={start} onOpen={setChat} /></div>}
