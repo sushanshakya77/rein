@@ -83,7 +83,7 @@ export type ServerMessage =
   | { t: "buttons"; buttons: CustomButton[] }
   | { t: "shortcuts"; names: string[] }
   | { t: "actionResult"; label: string; ok: boolean; output: string }
-  | { t: "assistantInfo"; engines: Engine[]; onDeviceIssue?: string }
+  | { t: "assistantInfo"; engines: Engine[]; onDeviceIssue?: string; claudeCode: boolean }
   | { t: "assistantChats"; chats: ChatSummary[] }
   | { t: "assistantChat"; chat: ChatView }
   | { t: "assistantItem"; chat: string; item: AssistantItem }
@@ -97,7 +97,8 @@ const INPUT_TYPES = new Set<string>(["move", "point", "button", "click", "scroll
 
 export const isInputCommand = (cmd: Command): cmd is InputCommand => INPUT_TYPES.has(cmd.t)
 
-export const PORTS = { http: 4420, https: 4421 }
+// mcp listens on localhost only, for coding agents on the Mac itself
+export const PORTS = { http: 4420, https: 4421, mcp: 4422 }
 export const SERVICE_TYPE = "rein"
 // WebSocket close codes the phone turns into specific messages
 export const CLOSE = { rejected: 4401, codeChanged: 4402, locked: 4429 }

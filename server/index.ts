@@ -15,6 +15,7 @@ import { startAssistant } from "./assistant.ts"
 import { buttonStore } from "./buttons.ts"
 import { caFile, ensureCert } from "./certs.ts"
 import { startHelper } from "./helper.ts"
+import { startMcp } from "./mcp.ts"
 import * as system from "./system.ts"
 import { startScreen } from "./screen.ts"
 import { startTerminal } from "./terminal.ts"
@@ -57,7 +58,7 @@ const urls = () => ({ setupUrl: `http://${ip}:${PORTS.http}/setup#code=${code}` 
 
 const report = () => {
   if (LAUNCHER) {
-    const status = { t: "status", host: HOST, ip, code, ...urls(), clients: [...clients.values()], accessibility, screenAccess, https: httpsReady }
+    const status = { t: "status", host: HOST, ip, code, ...urls(), clients: [...clients.values()], accessibility, screenAccess, https: httpsReady, mcpUrl: mcp.url, mcpToken: mcp.token }
     return process.stdout.write(`${JSON.stringify(status)}\n`)
   }
   console.log(`Phones connected: ${clients.size ? [...clients.values()].join(", ") : "none"} · Accessibility: ${accessibility ? "granted" : "NOT granted"}`)
@@ -132,12 +133,15 @@ const runningApps = () =>
     helper.send({ t: "apps" })
   })
 
-const tools = reinTools({
+const toolDeps: Parameters<typeof reinTools>[0] = {
   send: helper.send,
   buttons,
   runningApps,
   changed: (what) => (what === "buttons" ? broadcast({ t: "buttons", buttons: buttons.all() }) : setTimeout(() => attempt(refreshVolume()), 150)),
-})
+}
+const tools = reinTools(toolDeps)
+// its own set, so a coding agent's screenshots don't change where the assistant's clicks land
+const mcp = startMcp(reinTools(toolDeps), join(DATA, "mcp-token"))
 
 const assistant = startAssistant({ dir: join(DATA, "chats"), host: HOST, tools, aiHelper: join(dirname(HELPER), "ai"), broadcast })
 

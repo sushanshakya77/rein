@@ -101,8 +101,17 @@ export const startAssistant = ({ dir, host, tools, aiHelper, broadcast }: Option
   let keys: Keys = Object.fromEntries(CLOUD.filter((e) => process.env[ENV_KEYS[e]]).map((e) => [e, process.env[ENV_KEYS[e]]]))
 
   let device: Availability = { available: false }
+  // the buyer's own Claude Code, which the Terminal tab offers to continue in the Claude app
+  let claudeCode = false
   const engines = (): Engine[] => [...(device.available ? ["onDevice" as const] : []), ...CLOUD.filter((e) => keys[e])]
-  const info = (): ServerMessage => ({ t: "assistantInfo", engines: engines(), onDeviceIssue: device.available ? undefined : device.reason })
+  const info = (): ServerMessage => ({ t: "assistantInfo", engines: engines(), onDeviceIssue: device.available ? undefined : device.reason, claudeCode })
+  system.shell("command -v claude").then(
+    () => {
+      claudeCode = true
+      broadcast(info())
+    },
+    () => {},
+  )
   const onDevice = startOnDevice(aiHelper, (availability) => {
     device = availability
     broadcast(info())
