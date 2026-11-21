@@ -11,6 +11,21 @@ export type ButtonAction =
 
 export type CustomButton = { id: string; label: string; action: ButtonAction; icon?: string; color?: string }
 
+export type CloudEngine = "anthropic" | "openai" | "google" | "openrouter"
+export type Engine = "onDevice" | CloudEngine
+export type ChatStatus = "working" | "needsYou" | "idle"
+export type ToolStatus = "waiting" | "running" | "done" | "error" | "denied"
+export type Answer = "allow" | "deny" | "always"
+
+export type AssistantItem =
+  | { kind: "user"; id: string; text: string }
+  | { kind: "text"; id: string; text: string }
+  | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: ToolStatus; output?: string; image?: string }
+  | { kind: "error"; id: string; text: string }
+
+export type ChatSummary = { id: string; title: string; engine: Engine; updated: number; status: ChatStatus }
+export type ChatView = ChatSummary & { items: AssistantItem[] }
+
 export type InputCommand =
   | { t: "move"; dx: number; dy: number }
   | { t: "point"; display: number; x: number; y: number }
@@ -45,6 +60,12 @@ export type SystemCommand =
   | { t: "runButton"; id: string }
   | { t: "shortcuts" }
   | { t: "runShortcut"; name: string }
+  | { t: "assistantChats" }
+  | { t: "assistantOpen"; chat: string }
+  | { t: "assistantSend"; chat: string; text: string; engine: Engine }
+  | { t: "assistantStop"; chat: string }
+  | { t: "assistantReply"; chat: string; tool: string; answer: Answer }
+  | { t: "assistantDelete"; chat: string }
 
 export type Command = InputCommand | SystemCommand
 
@@ -62,6 +83,12 @@ export type ServerMessage =
   | { t: "buttons"; buttons: CustomButton[] }
   | { t: "shortcuts"; names: string[] }
   | { t: "actionResult"; label: string; ok: boolean; output: string }
+  | { t: "assistantInfo"; engines: Engine[]; onDeviceIssue?: string }
+  | { t: "assistantChats"; chats: ChatSummary[] }
+  | { t: "assistantChat"; chat: ChatView }
+  | { t: "assistantItem"; chat: string; item: AssistantItem }
+  | { t: "assistantDelta"; chat: string; id: string; text: string }
+  | { t: "assistantStatus"; chat: string; status: ChatStatus }
 
 export type ScreenInfo = { t: "screenInfo"; display: number; index: number; count: number; width: number; height: number }
 export type VideoConfig = { t: "videoConfig"; codec: string; description: string; width: number; height: number }

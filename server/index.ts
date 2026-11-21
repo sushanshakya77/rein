@@ -11,12 +11,14 @@ import express from "express"
 import qrcode from "qrcode-terminal"
 import { WebSocket, WebSocketServer, type RawData } from "ws"
 import { CLOSE, isInputCommand, PORTS, SERVICE_TYPE, type Command, type ServerMessage } from "shared"
+import { startAssistant } from "./assistant.ts"
 import { buttonStore } from "./buttons.ts"
 import { caFile, ensureCert } from "./certs.ts"
 import { startHelper } from "./helper.ts"
 import * as system from "./system.ts"
 import { startScreen } from "./screen.ts"
 import { startTerminal } from "./terminal.ts"
+import { reinTools, runAction } from "./tools.ts"
 
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 const DATA = process.env.RM_DATA ?? join(homedir(), ".rein")
@@ -86,9 +88,14 @@ const checkScreenAccess = () => execFile(SCREEN, ["--check"], (_err, stdout) => 
 
 const screen = startScreen<WebSocket>(SCREEN, send, setScreenAccess)
 
+const appWaiters: ((running: string[]) => void)[] = []
+
 const helper = startHelper(HELPER, (event) => {
   if (event.t === "clipboard") return broadcast(event)
-  if (event.t === "apps") return broadcast({ t: "apps", running: event.running, installed })
+  if (event.t === "apps") {
+    appWaiters.splice(0).forEach((resolve) => resolve(event.running))
+    return broadcast({ t: "apps", running: event.running, installed })
+  }
   accessibility = event.trusted
   broadcast(stateMessage())
   report()
@@ -114,11 +121,25 @@ const reportResult = async (ws: WebSocket, label: string, work: Promise<string>)
 const runButton = (ws: WebSocket, id: string) => {
   const button = buttons.find(id)
   if (!button) return
-  const { action } = button
-  if (action.kind === "keys") return helper.send({ t: "key", key: action.key, mods: action.mods })
-  if (action.kind === "text") return helper.send({ t: "text", text: action.text })
-  return reportResult(ws, button.label, action.kind === "open" ? system.open(action.target) : system.shell(action.command))
+  const work = runAction(helper.send, button.action)
+  // key and text buttons act instantly; the others have output or errors worth showing
+  if (button.action.kind === "open" || button.action.kind === "shell") return reportResult(ws, button.label, work)
 }
+
+const runningApps = () =>
+  new Promise<string[]>((resolve) => {
+    appWaiters.push(resolve)
+    helper.send({ t: "apps" })
+  })
+
+const tools = reinTools({
+  send: helper.send,
+  buttons,
+  runningApps,
+  changed: (what) => (what === "buttons" ? broadcast({ t: "buttons", buttons: buttons.all() }) : setTimeout(() => attempt(refreshVolume()), 150)),
+})
+
+const assistant = startAssistant({ dir: join(DATA, "chats"), host: HOST, tools, broadcast })
 
 const dispatch = async (cmd: Command, ws: WebSocket) => {
   if (isInputCommand(cmd)) {
@@ -168,6 +189,20 @@ const dispatch = async (cmd: Command, ws: WebSocket) => {
       return send(ws, { t: "shortcuts", names: await system.shortcuts() })
     case "runShortcut":
       return reportResult(ws, cmd.name, system.runShortcut(cmd.name))
+    case "assistantChats":
+      return send(ws, assistant.list())
+    case "assistantOpen": {
+      const chat = assistant.open(cmd.chat)
+      return chat && send(ws, { t: "assistantChat", chat })
+    }
+    case "assistantSend":
+      return assistant.send(cmd.chat, cmd.text, cmd.engine)
+    case "assistantStop":
+      return assistant.stop(cmd.chat)
+    case "assistantReply":
+      return assistant.reply(cmd.chat, cmd.tool, cmd.answer)
+    case "assistantDelete":
+      return assistant.remove(cmd.chat)
   }
 }
 
@@ -188,6 +223,7 @@ const authorize = (ws: WebSocket, name: string) => {
   clients.set(ws, name)
   send(ws, stateMessage())
   send(ws, { t: "buttons", buttons: buttons.all() })
+  send(ws, assistant.info())
   volume ? send(ws, { t: "volume", ...volume }) : attempt(refreshVolume())
   ws.on("message", (data) => {
     const cmd = parse(data)
@@ -281,9 +317,10 @@ process.on("SIGTERM", shutdown)
 if (LAUNCHER) {
   createInterface({ input: process.stdin })
     .on("line", (line) => {
-      const { t } = JSON.parse(line)
-      if (t === "newCode") rotateCode()
-      if (t === "checkScreen") checkScreenAccess()
+      const message = JSON.parse(line)
+      if (message.t === "newCode") rotateCode()
+      if (message.t === "checkScreen") checkScreenAccess()
+      if (message.t === "aiKeys") assistant.setKeys(message.keys)
     })
     .on("close", shutdown)
 }

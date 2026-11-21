@@ -8,10 +8,16 @@
     "bundle": "esbuild index.ts --bundle --platform=node --format=esm --outfile=../build/server.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\""
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "4.0.107",
+    "@ai-sdk/google": "4.0.124",
+    "@ai-sdk/openai": "4.0.122",
+    "@openrouter/ai-sdk-provider": "3.1.0",
+    "ai": "7.0.179",
     "express": "^5.1.0",
     "qrcode-terminal": "^0.12.0",
     "shared": "workspace:*",
-    "ws": "^8.18.2"
+    "ws": "^8.18.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.1",
