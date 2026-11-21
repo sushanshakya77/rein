@@ -18,6 +18,7 @@ swiftc -O -target "$TARGET" -parse-as-library mac/App.swift -o "$APP/Contents/Ma
 swiftc -O -target "$TARGET" helper/input.swift -o "$RES/input"
 swiftc -O -target "$TARGET" helper/pty.swift -o "$RES/pty"
 swiftc -O -target "$TARGET" helper/screen.swift -o "$RES/screen"
+swiftc -O -target "$TARGET" -parse-as-library helper/ai.swift -o "$RES/ai"
 cp mac/Info.plist "$APP/Contents/Info.plist"
 cp build/server.mjs "$RES/server.mjs"
 cp -R app/dist-pwa "$RES/pwa"
@@ -30,7 +31,7 @@ cp "$(command -v mkcert)" "$RES/mkcert"
 # TCC pins the Accessibility grant to the app's designated requirement. An ad-hoc signature's default
 # requirement is its content hash, which changes every build, so pin it to the bundle id instead.
 IDENTITY=$(security find-identity -v -p codesigning | grep -o '"Apple Development[^"]*"' | head -1 | tr -d '"')
-codesign --force --sign "${IDENTITY:--}" "$RES/node" "$RES/mkcert" "$RES/input" "$RES/pty" "$RES/screen"
+codesign --force --sign "${IDENTITY:--}" "$RES/node" "$RES/mkcert" "$RES/input" "$RES/pty" "$RES/screen" "$RES/ai"
 if [ -n "$IDENTITY" ]; then
   codesign --force --sign "$IDENTITY" "$APP"
 else
