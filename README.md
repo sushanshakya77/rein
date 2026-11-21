@@ -47,8 +47,18 @@ Rein uses [mkcert](https://github.com/FiloSottile/mkcert) to create a certificat
 - **Control**: the trackpad, or switch to **Screen** to see and tap the Mac. ⌨ opens the phone keyboard with an extra-key bar.
 - **Remotes**: Media, Slides, Browser.
 - **Actions**: your own buttons (keys, text, links/apps, shell commands), your Mac's Shortcuts, and apps. Recent ones sit on top.
+- **Assistant**: ask in plain words ("set the volume to 20", "make a button that locks the Mac"). Anything that clicks, types, quits or runs something asks you first.
 - **Terminal**: a real shell on the Mac.
 - **More**: Clipboard, Power, Keyboard, plus **Customize** (tabs, panels, keys, accent, density, left-handed), **Settings** and **Gestures & help**.
+
+## AI
+
+The Assistant needs one of these:
+
+- **Apple Intelligence** (free): on Macs that support it with macOS 26 or later, the assistant runs on Apple's on-device model. Nothing leaves the Mac.
+- **Your own API key**: Anthropic, OpenAI, Google or OpenRouter. On the Mac, click Rein in the menu bar, then **AI…**, and paste the key. Keys stay in the Mac's keychain and never reach the phone. Cloud models are smarter and can look at your screen; your messages and screenshots go to the provider you chose, and you pay them for what you use.
+
+**Coding agents.** If you use Claude Code or Codex on the Mac, **AI…** also shows a one-line command that lets them see your screen and use Rein's controls through a local MCP server (localhost only, with a private token). In the Terminal tab, **Start Remote Control** hands a Claude Code session to the Claude app on your phone.
 
 ## Build from source
 
@@ -64,6 +74,6 @@ pnpm dev         # server + PWA from the terminal, without the Mac app
 ## Uninstall
 
 1. Quit Rein from its menu.
-2. Delete `/Applications/Rein.app` and `~/.rein`.
+2. Delete `/Applications/Rein.app` and `~/.rein`. API keys are in Keychain Access under `com.sushanshakya.rein.ai`.
 3. Remove Rein under **System Settings › Privacy & Security › Accessibility** and **Screen & System Audio Recording**.
 4. On the phone, remove the certificate profile.
