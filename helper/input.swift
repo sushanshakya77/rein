@@ -66,8 +66,9 @@ let move = { (dx: Double, dy: Double) in
 
 // x and y are fractions of the display; warping first means a click sent right after lands here, not
 // wherever the cursor was before the posted move is processed
+// display 0 is the main display: the assistant's screenshots only know that one
 let point = { (display: CGDirectDisplayID, x: Double, y: Double) in
-  let bounds = CGDisplayBounds(display)
+  let bounds = CGDisplayBounds(display == 0 ? CGMainDisplayID() : display)
   let from = cursor()
   let to = CGPoint(x: bounds.minX + min(max(x, 0), 1) * (bounds.width - 1), y: bounds.minY + min(max(y, 0), 1) * (bounds.height - 1))
   CGWarpMouseCursorPosition(to)

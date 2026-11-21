@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process"
-import { readdir } from "node:fs/promises"
-import { homedir, userInfo } from "node:os"
+import { readdir, readFile, rm } from "node:fs/promises"
+import { homedir, tmpdir, userInfo } from "node:os"
+import { join } from "node:path"
 import { promisify } from "node:util"
 import type { PowerAction } from "shared"
 
 const run = promisify(execFile)
-const osascript = async (script: string) => (await run("osascript", ["-e", script])).stdout.trim()
+export const osascript = async (script: string) => (await run("osascript", ["-e", script], { timeout: 30_000 })).stdout.trim()
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
 
 const APP_DIRS = ["/Applications", "/System/Applications", "/System/Applications/Utilities"]
@@ -58,3 +59,25 @@ const POWER: Record<Exclude<PowerAction, "lock">, () => Promise<unknown>> = {
 }
 
 export const power = (action: Exclude<PowerAction, "lock">) => POWER[action]()
+
+export const clipboardText = async () => (await run("pbpaste")).stdout
+
+// lsappinfo needs no Automation permission, unlike asking System Events
+export const frontmostApp = async () => {
+  const asn = (await run("lsappinfo", ["front"])).stdout.trim()
+  const { stdout } = await run("lsappinfo", ["info", "-only", "name", asn])
+  return stdout.match(/^"([^"]*)"/)?.[1] ?? ""
+}
+
+// the image goes to an AI model: past about 1280 px a full Retina capture only costs more tokens
+export const screenshot = async () => {
+  const file = join(tmpdir(), `rein-screenshot-${process.pid}.jpg`)
+  await run("screencapture", ["-x", "-t", "jpg", file])
+  await run("sips", ["-Z", "1280", file])
+  // sips can't resize and report the size in one call
+  const { stdout } = await run("sips", ["-g", "pixelWidth", "-g", "pixelHeight", file])
+  const size = (name: string) => Number(stdout.match(new RegExp(`${name}: (\\d+)`))?.[1])
+  const data = (await readFile(file)).toString("base64")
+  await rm(file, { force: true })
+  return { data, width: size("pixelWidth"), height: size("pixelHeight") }
+}
