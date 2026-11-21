@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 APP="build/Rein.app"
 RES="$APP/Contents/Resources"
 BUNDLE_ID="com.sushanshakya.rein.mac"
+# swiftc otherwise targets the macOS of the Mac doing the build, and the binaries refuse to launch on older ones
+TARGET="arm64-apple-macos14.0"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$RES"
@@ -12,10 +14,10 @@ mkdir -p "$APP/Contents/MacOS" "$RES"
 pnpm --filter app build:pwa
 pnpm --filter server bundle
 
-swiftc -O -parse-as-library mac/App.swift -o "$APP/Contents/MacOS/Rein"
-swiftc -O helper/input.swift -o "$RES/input"
-swiftc -O helper/pty.swift -o "$RES/pty"
-swiftc -O helper/screen.swift -o "$RES/screen"
+swiftc -O -target "$TARGET" -parse-as-library mac/App.swift -o "$APP/Contents/MacOS/Rein"
+swiftc -O -target "$TARGET" helper/input.swift -o "$RES/input"
+swiftc -O -target "$TARGET" helper/pty.swift -o "$RES/pty"
+swiftc -O -target "$TARGET" helper/screen.swift -o "$RES/screen"
 cp mac/Info.plist "$APP/Contents/Info.plist"
 cp build/server.mjs "$RES/server.mjs"
 cp -R app/dist-pwa "$RES/pwa"
