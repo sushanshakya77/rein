@@ -224,6 +224,7 @@ const authorize = (ws: WebSocket, name: string) => {
   send(ws, stateMessage())
   send(ws, { t: "buttons", buttons: buttons.all() })
   send(ws, assistant.info())
+  send(ws, assistant.list())
   volume ? send(ws, { t: "volume", ...volume }) : attempt(refreshVolume())
   ws.on("message", (data) => {
     const cmd = parse(data)

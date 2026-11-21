@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react"
-import { CLOSE, type Command, type CustomButton, type ServerMessage } from "shared"
+import { CLOSE, type ChatSummary, type Command, type CustomButton, type Engine, type ServerMessage } from "shared"
 import { platform } from "./platform"
 import { getSettings } from "./useSettings"
 
@@ -7,6 +7,7 @@ export type SavedMac = { ip: string; name: string; code: string }
 export type Status = "connecting" | "connected" | "reconnecting" | "unreachable" | "rejected" | "locked" | "codeChanged"
 type Volume = { level: number | null; muted: boolean }
 type Apps = { running: string[]; installed: string[] }
+type AssistantInfo = { engines: Engine[]; onDeviceIssue?: string }
 
 const STORAGE = "rm.mac"
 // first-connection attempts before the phone says the Mac can't be reached (it keeps trying meanwhile)
@@ -36,6 +37,8 @@ const useRemoteConnection = () => {
   const [apps, setApps] = useState<Apps>({ running: [], installed: [] })
   const [buttons, setButtons] = useState<CustomButton[]>([])
   const [shortcuts, setShortcuts] = useState<string[] | null>(null)
+  const [assistant, setAssistant] = useState<AssistantInfo>({ engines: [] })
+  const [chats, setChats] = useState<ChatSummary[]>([])
   const socket = useRef<{ send: (data: string) => void } | null>(null)
   const pending = useRef({ move: { dx: 0, dy: 0 }, scroll: { dx: 0, dy: 0 }, frame: 0 })
   const listeners = useRef(new Set<(msg: ServerMessage) => void>())
@@ -56,6 +59,13 @@ const useRemoteConnection = () => {
     if (msg.t === "apps") setApps({ running: msg.running, installed: msg.installed })
     if (msg.t === "buttons") setButtons(msg.buttons)
     if (msg.t === "shortcuts") setShortcuts(msg.names)
+    if (msg.t === "assistantInfo") setAssistant({ engines: msg.engines, onDeviceIssue: msg.onDeviceIssue })
+    if (msg.t === "assistantChats") setChats(msg.chats)
+    if (msg.t === "assistantStatus") {
+      setChats((list) => list.map((chat) => (chat.id === msg.chat ? { ...chat, status: msg.status, updated: Date.now() } : chat)))
+      // the approval may be for a chat on another tab, or with the phone in a pocket
+      if (msg.status === "needsYou" && getSettings().haptics) platform.haptic()
+    }
     listeners.current.forEach((listener) => listener(msg))
   }
 
@@ -146,6 +156,8 @@ const useRemoteConnection = () => {
     apps,
     buttons,
     shortcuts,
+    assistant,
+    chats,
     send,
     subscribe,
     move: useCallback((dx: number, dy: number) => queue("move", dx, dy), [queue]),

@@ -1,7 +1,8 @@
 import type { ComponentType } from "react"
-import { ClipboardList, Keyboard as KeyboardIcon, MousePointer2, Power, SquareTerminal, Tv, Zap, type LucideIcon } from "lucide-react"
+import { ClipboardList, Keyboard as KeyboardIcon, MousePointer2, Power, Sparkles, SquareTerminal, Tv, Zap, type LucideIcon } from "lucide-react"
 import type { TabId } from "@/lib/useSettings"
 import { ActionsTab } from "./features/Actions"
+import { Assistant } from "./features/Assistant"
 import { Clipboard } from "./features/Clipboard"
 import { Control } from "./features/Control"
 import { Keyboard } from "./features/Keyboard"
@@ -13,6 +14,7 @@ export const TABS: Record<TabId, { label: string; icon: LucideIcon; view: Compon
   control: { label: "Control", icon: MousePointer2, view: Control },
   remotes: { label: "Remotes", icon: Tv, view: Remotes },
   actions: { label: "Actions", icon: Zap, view: ActionsTab },
+  assistant: { label: "Assistant", icon: Sparkles, view: Assistant },
   terminal: { label: "Terminal", icon: SquareTerminal, view: Terminal },
   keyboard: { label: "Keyboard", icon: KeyboardIcon, view: Keyboard },
   clipboard: { label: "Clipboard", icon: ClipboardList, view: Clipboard },

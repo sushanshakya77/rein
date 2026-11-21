@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react"
+import type { Engine } from "shared"
 
-export type TabId = "control" | "remotes" | "actions" | "terminal" | "keyboard" | "clipboard" | "power"
+export type TabId = "control" | "remotes" | "actions" | "assistant" | "terminal" | "keyboard" | "clipboard" | "power"
 export type RemoteId = "media" | "slides" | "browser"
 export type RecentItem = { kind: "button" | "shortcut" | "app"; id: string }
 
@@ -32,12 +33,14 @@ export type Settings = {
   leftHanded: boolean
   recent: RecentItem[]
   tipsSeen: string[]
+  // null picks on-device when the Mac has it, otherwise the first provider with a key
+  assistantEngine: Engine | null
 }
 
 const KEY = "rm.settings"
 
 export const LAYOUT_DEFAULTS = {
-  tabs: ["remotes", "actions", "terminal"] as TabId[],
+  tabs: ["remotes", "actions", "assistant"] as TabId[],
   launchTab: "last" as const,
   remotes: ["media", "slides", "browser"] as RemoteId[],
   accessoryKeys: ["cmd", "alt", "ctrl", "shift", "escape", "tab", "left", "up", "down", "right"],
@@ -67,6 +70,7 @@ const DEFAULTS: Settings = {
   actionsView: "buttons",
   recent: [],
   tipsSeen: [],
+  assistantEngine: null,
 }
 
 // opening the app never starts a screen capture on its own, so Control always starts on the trackpad

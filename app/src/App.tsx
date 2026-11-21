@@ -94,6 +94,7 @@ const Remote = () => {
   const visible: Destination[] = ["control", ...tabs, "more"]
   const active = visible.includes(tab) ? tab : "control"
   const View = active === "more" ? More : TABS[active].view
+  const needsYou = remote.chats.some((chat) => chat.status === "needsYou")
   useVolumeButtons()
   useActionResults()
 
@@ -131,9 +132,10 @@ const Remote = () => {
             {visible.map((id) => {
               const { label, icon: Icon } = id === "more" ? { label: "More", icon: Ellipsis } : TABS[id]
               return (
-                <TabsTab key={id} value={id} className="h-48 flex-1 flex-col gap-2 text-caption-bold data-active:text-(--accent) compact:h-40">
+                <TabsTab key={id} value={id} className="relative h-48 flex-1 flex-col gap-2 text-caption-bold data-active:text-(--accent) compact:h-40">
                   <Icon className="size-20" />
                   {label}
+                  {id === "assistant" && needsYou && <span className="absolute top-6 left-[calc(50%+8px)] size-8 rounded-full bg-(--accent)" aria-label="Needs you" />}
                 </TabsTab>
               )
             })}
