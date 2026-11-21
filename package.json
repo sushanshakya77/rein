@@ -1,0 +1,15 @@
+{
+  "name": "rein",
+  "private": true,
+  "scripts": {
+    "build:helper": "sh scripts/build-helper.sh",
+    "dev": "pnpm build:helper && concurrently -k \"pnpm --filter app build:pwa --watch\" \"pnpm --filter server dev\"",
+    "start": "pnpm build:helper && pnpm --filter app build:pwa && pnpm --filter server start",
+    "build:mac": "sh scripts/build-mac.sh",
+    "build:dmg": "DMG=1 sh scripts/build-mac.sh",
+    "build:ios": "pnpm --filter app build:native && pnpm --filter app exec cap sync ios"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

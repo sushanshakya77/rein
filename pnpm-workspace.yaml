@@ -1,0 +1,6 @@
+packages:
+  - server
+  - app
+  - shared
+onlyBuiltDependencies:
+  - esbuild

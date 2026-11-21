@@ -1,0 +1,6 @@
+node_modules
+dist-pwa
+dist-native
+helper/bin
+build
+.DS_Store
