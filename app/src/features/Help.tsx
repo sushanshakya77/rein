@@ -39,6 +39,7 @@ const GUIDE: { title: string; items: [string, string][] }[] = [
       ["ctrl", "Latch, then a letter: ctrl, c sends ^C"],
       ["A− / A+", "Text size"],
       ["Leaving the tab", "Keeps the session; it's still there when you come back"],
+      ["claude remote-control", "If you use Claude Code, run this to continue in the Claude app on your phone"],
     ],
   },
   {

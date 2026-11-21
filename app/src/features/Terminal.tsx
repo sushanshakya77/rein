@@ -3,12 +3,14 @@ import { FitAddon } from "@xterm/addon-fit"
 import { Terminal as XTerm } from "@xterm/xterm"
 import "@xterm/xterm/css/xterm.css"
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, Keyboard as KeyboardIcon, RotateCcw } from "lucide-react"
+import { TipLine } from "@/components/TipLine"
 import { Button } from "@/components/ui/button"
 import { Toggle } from "@/components/ui/toggle"
 import { useRemote } from "@/lib/remote"
 import { useVisibleArea } from "@/lib/useVisibleArea"
 import { ACCENTS } from "@/lib/accents"
 import { getSettings, updateSettings, useSettings } from "@/lib/useSettings"
+import { useTip } from "@/lib/useTip"
 
 const THEME = { background: "#141414", foreground: "#F5F5F2", cursor: "#FF5A1F", cursorAccent: "#141414", selectionBackground: "#F5F5F240" }
 const FONT_SIZES = { min: 9, max: 18 }
@@ -39,7 +41,8 @@ const control = (data: string) => {
 }
 
 export const Terminal = () => {
-  const { send, subscribe, status } = useRemote()
+  const { send, subscribe, status, assistant } = useRemote()
+  const remoteControl = useTip("remoteControl")
   const { terminalFontSize } = useSettings()
   const host = useRef<HTMLDivElement>(null)
   const xterm = useRef<{ term: XTerm; fit: FitAddon } | null>(null)
@@ -120,12 +123,22 @@ export const Terminal = () => {
   const zoom = (step: number) =>
     updateSettings({ terminalFontSize: Math.min(FONT_SIZES.max, Math.max(FONT_SIZES.min, terminalFontSize + step)) })
   const toggleKeyboard = () => (focused ? xterm.current?.term.blur() : xterm.current?.term.focus())
+  // Claude Code's own phone app is a better place for it than a terminal; this hands the session over
+  const startRemoteControl = () => {
+    send({ t: "termInput", data: "claude remote-control\r" }, true)
+    remoteControl.dismiss()
+  }
 
   return (
     <div
       className={pinned ? "fixed inset-x-0 z-50 flex flex-col gap-8 bg-background-primary px-8 pt-[calc(env(safe-area-inset-top)+8px)] pb-8" : "flex h-full flex-col gap-8"}
       style={pinned ? { top: area.top, height: area.height } : undefined}
     >
+      {assistant.claudeCode && remoteControl.show && !pinned && (
+        <TipLine onDismiss={remoteControl.dismiss}>
+          Using Claude Code? <button type="button" className="font-bold underline" onClick={startRemoteControl}>Start Remote Control</button>, then carry on in the Claude app under Code.
+        </TipLine>
+      )}
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-16 bg-[#141414] p-8 ring-1 ring-border-tertiary">
         <div ref={host} className="size-full" />
         {ended && (

@@ -14,6 +14,8 @@ struct Status: Decodable {
   let accessibility: Bool
   let screenAccess: Bool
   let https: Bool
+  let mcpUrl: String?
+  let mcpToken: String?
 }
 
 @MainActor
@@ -417,6 +419,7 @@ enum Keychain {
   }
 }
 
+@MainActor
 final class AIKeys: NSObject, ObservableObject, NSWindowDelegate {
   static let shared = AIKeys()
 
@@ -446,18 +449,18 @@ final class AIKeys: NSObject, ObservableObject, NSWindowDelegate {
     Keychain.write(provider.rawValue, key)
     keys[provider.rawValue] = key
     drafts[provider.rawValue] = nil
-    MainActor.assumeIsolated { Server.shared.sendKeys(keys) }
+    Server.shared.sendKeys(keys)
   }
 
   func show() {
     if window == nil {
       let window = NSWindow(
-        contentRect: NSRect(x: 0, y: 0, width: 480, height: 520), styleMask: [.titled, .closable],
+        contentRect: NSRect(x: 0, y: 0, width: 480, height: 760), styleMask: [.titled, .closable],
         backing: .buffered, defer: false)
       window.title = "Rein AI"
       window.isReleasedWhenClosed = false
       window.delegate = self
-      window.contentViewController = NSHostingController(rootView: AIKeysView(model: self))
+      window.contentViewController = NSHostingController(rootView: AIKeysView(model: self, server: Server.shared))
       window.center()
       self.window = window
     }
@@ -473,6 +476,7 @@ final class AIKeys: NSObject, ObservableObject, NSWindowDelegate {
 
 struct AIKeysView: View {
   @ObservedObject var model: AIKeys
+  @ObservedObject var server: Server
 
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
@@ -485,9 +489,44 @@ struct AIKeysView: View {
         .font(.caption)
         .foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
+      if let url = server.status?.mcpUrl, let token = server.status?.mcpToken {
+        Divider()
+        codingAgents(url: url, token: token)
+      }
     }
     .padding(24)
     .frame(width: 480)
+  }
+
+  // the buyer's own agent and subscription; Rein only lends it eyes and hands on this Mac
+  @ViewBuilder
+  private func codingAgents(url: String, token: String) -> some View {
+    Text("Coding agents").font(.headline)
+    Text("Let Claude Code or Codex on this Mac see your screen and use Rein's controls. Run one of these in Terminal once. The agent asks you before each action.")
+      .foregroundStyle(.secondary)
+      .fixedSize(horizontal: false, vertical: true)
+    command("Claude Code", "claude mcp add --transport http --scope user rein \(url) --header \"Authorization: Bearer \(token)\"")
+    command("Codex", "echo 'export REIN_TOKEN=\(token)' >> ~/.zshrc && export REIN_TOKEN=\(token)\ncodex mcp add rein --url \(url) --bearer-token-env-var REIN_TOKEN")
+  }
+
+  private func command(_ title: String, _ text: String) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack {
+        Text(title).font(.subheadline.bold())
+        Spacer()
+        Button("Copy") {
+          NSPasteboard.general.clearContents()
+          NSPasteboard.general.setString(text, forType: .string)
+        }
+      }
+      Text(text)
+        .font(.system(.caption, design: .monospaced))
+        .textSelection(.enabled)
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(nsColor: .textBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
   }
 
   private func row(_ provider: Provider) -> some View {
