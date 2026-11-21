@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import CoreImage.CIFilterBuiltins
+import Security
 import ServiceManagement
 import SwiftUI
 
@@ -60,6 +61,7 @@ final class Server: ObservableObject {
     try? proc.run()
     process = proc
     input = stdin.fileHandleForWriting
+    sendKeys(AIKeys.shared.keys)
   }
 
   private func receive(_ data: Data) {
@@ -74,6 +76,12 @@ final class Server: ObservableObject {
   private func command(_ name: String) { input?.write(Data("{\"t\":\"\(name)\"}\n".utf8)) }
   func newCode() { command("newCode") }
   func checkScreen() { command("checkScreen") }
+
+  // keys reach the server over this pipe, never on disk or in its environment where child processes would see them
+  func sendKeys(_ keys: [String: String]) {
+    guard let json = try? JSONSerialization.data(withJSONObject: ["t": "aiKeys", "keys": keys]) else { return }
+    input?.write(json + Data("\n".utf8))
+  }
 
   func stop() {
     stopping = true
@@ -362,6 +370,146 @@ struct WelcomeView: View {
 
 // MARK: Menu bar
 
+enum Provider: String, CaseIterable, Identifiable {
+  case anthropic, openai, google, openrouter
+
+  var id: String { rawValue }
+
+  var name: String {
+    switch self {
+    case .anthropic: "Anthropic (Claude)"
+    case .openai: "OpenAI"
+    case .google: "Google (Gemini)"
+    case .openrouter: "OpenRouter"
+    }
+  }
+
+  var keyPage: URL {
+    switch self {
+    case .anthropic: URL(string: "https://console.anthropic.com/settings/keys")!
+    case .openai: URL(string: "https://platform.openai.com/api-keys")!
+    case .google: URL(string: "https://aistudio.google.com/apikey")!
+    case .openrouter: URL(string: "https://openrouter.ai/keys")!
+    }
+  }
+}
+
+enum Keychain {
+  static let service = "com.sushanshakya.rein.ai"
+
+  static func read(_ account: String) -> String? {
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account,
+      kSecReturnData as String: true,
+    ]
+    var result: AnyObject?
+    guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
+
+  static func write(_ account: String, _ value: String?) {
+    let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
+    SecItemDelete(query as CFDictionary)
+    guard let value else { return }
+    var item = query
+    item[kSecValueData as String] = Data(value.utf8)
+    SecItemAdd(item as CFDictionary, nil)
+  }
+}
+
+final class AIKeys: NSObject, ObservableObject, NSWindowDelegate {
+  static let shared = AIKeys()
+
+  @Published private(set) var keys: [String: String]
+  @Published var drafts: [String: String] = [:]
+  private var window: NSWindow?
+
+  private override init() {
+    keys = Dictionary(uniqueKeysWithValues: Provider.allCases.compactMap { p in Keychain.read(p.rawValue).map { (p.rawValue, $0) } })
+  }
+
+  func saved(_ provider: Provider) -> Bool { keys[provider.rawValue] != nil }
+
+  func draft(_ provider: Provider) -> Binding<String> {
+    Binding(get: { self.drafts[provider.rawValue] ?? "" }, set: { self.drafts[provider.rawValue] = $0 })
+  }
+
+  func save(_ provider: Provider) {
+    let key = (drafts[provider.rawValue] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !key.isEmpty else { return }
+    update(provider, key)
+  }
+
+  func remove(_ provider: Provider) { update(provider, nil) }
+
+  private func update(_ provider: Provider, _ key: String?) {
+    Keychain.write(provider.rawValue, key)
+    keys[provider.rawValue] = key
+    drafts[provider.rawValue] = nil
+    MainActor.assumeIsolated { Server.shared.sendKeys(keys) }
+  }
+
+  func show() {
+    if window == nil {
+      let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 480, height: 520), styleMask: [.titled, .closable],
+        backing: .buffered, defer: false)
+      window.title = "Rein AI"
+      window.isReleasedWhenClosed = false
+      window.delegate = self
+      window.contentViewController = NSHostingController(rootView: AIKeysView(model: self))
+      window.center()
+      self.window = window
+    }
+    NSApp.setActivationPolicy(.regular)
+    NSApp.activate(ignoringOtherApps: true)
+    window?.makeKeyAndOrderFront(nil)
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    if !UserDefaults.standard.bool(forKey: "welcomeOpen") { NSApp.setActivationPolicy(.accessory) }
+  }
+}
+
+struct AIKeysView: View {
+  @ObservedObject var model: AIKeys
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      Text("AI").font(.title2.bold())
+      Text("Rein's assistant runs free and privately on Macs with Apple Intelligence. For harder tasks, and questions about what's on your screen, add an API key from any of these providers. You pay the provider directly for what you use.")
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+      ForEach(Provider.allCases) { provider in row(provider) }
+      Text("Keys are kept in your Mac's keychain and never sent to your phone. When you use a cloud model, your messages and screenshots go to that provider.")
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(24)
+    .frame(width: 480)
+  }
+
+  private func row(_ provider: Provider) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack {
+        Text(provider.name).font(.headline)
+        if model.saved(provider) {
+          Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        }
+        Spacer()
+        Link("Get a key", destination: provider.keyPage).font(.caption)
+      }
+      HStack {
+        SecureField(model.saved(provider) ? "Saved. Paste a new key to replace it" : "Paste your API key", text: model.draft(provider))
+          .onSubmit { model.save(provider) }
+        Button("Save") { model.save(provider) }.disabled((model.drafts[provider.rawValue] ?? "").isEmpty)
+        if model.saved(provider) { Button("Remove") { model.remove(provider) } }
+      }
+    }
+  }
+}
+
 struct Panel: View {
   @ObservedObject var server: Server
 
@@ -386,6 +534,7 @@ struct Panel: View {
       Toggle("Open at Login", isOn: openAtLogin)
       HStack {
         Button("Setup Guide…") { Welcome.shared.show(at: .hello) }
+        Button("AI…") { AIKeys.shared.show() }
         Spacer()
         Button("Quit Rein") {
           server.stop()

@@ -50,6 +50,16 @@ const GUIDE: { title: string; items: [string, string][] }[] = [
     ],
   },
   {
+    title: "Assistant",
+    items: [
+      ["Ask in plain words", "\"Set the volume to 20\", \"open my Downloads\", \"make a button that locks the Mac\""],
+      ["Allow / Deny", "Anything that clicks, types, quits or runs asks you first"],
+      ["Always", "Stop asking for that kind of action in this chat"],
+      ["Model", "On-device stays on your Mac. A cloud model uses your own API key and sees your messages and screenshots"],
+      ["Set up", "On the Mac: Rein in the menu bar › AI…"],
+    ],
+  },
+  {
     title: "Volume",
     items: [
       ["− / +", "Hold to keep changing"],
