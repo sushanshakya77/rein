@@ -1,0 +1,463 @@
+import AppKit
+import ApplicationServices
+import CoreImage.CIFilterBuiltins
+import ServiceManagement
+import SwiftUI
+
+struct Status: Decodable {
+  let host: String
+  let ip: String
+  let code: String
+  let setupUrl: String
+  let clients: [String]
+  let accessibility: Bool
+  let screenAccess: Bool
+  let https: Bool
+}
+
+@MainActor
+final class Server: ObservableObject {
+  static let shared = Server()
+
+  @Published var status: Status?
+  private var process: Process?
+  private var input: FileHandle?
+  private var buffer = Data()
+  private var stopping = false
+
+  private init() { start() }
+
+  func start() {
+    guard let resources = Bundle.main.resourceURL else { return }
+    let proc = Process()
+    proc.executableURL = resources.appendingPathComponent("node")
+    proc.arguments = [resources.appendingPathComponent("server.mjs").path]
+    var env = ProcessInfo.processInfo.environment
+    env["RM_LAUNCHER"] = "1"
+    env["RM_HELPER"] = resources.appendingPathComponent("input").path
+    env["RM_PWA_DIR"] = resources.appendingPathComponent("pwa").path
+    env["RM_MKCERT"] = resources.appendingPathComponent("mkcert").path
+    // apps launched from Finder don't inherit the shell PATH; the Terminal tab and shell buttons need it
+    env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    proc.environment = env
+
+    let stdout = Pipe()
+    let stdin = Pipe()
+    proc.standardOutput = stdout
+    proc.standardInput = stdin
+    stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
+      let data = handle.availableData
+      Task { @MainActor in self?.receive(data) }
+    }
+    proc.terminationHandler = { [weak self] _ in
+      Task { @MainActor in
+        guard let self, !self.stopping else { return }
+        self.status = nil
+        try? await Task.sleep(for: .seconds(1))
+        self.start()
+      }
+    }
+    try? proc.run()
+    process = proc
+    input = stdin.fileHandleForWriting
+  }
+
+  private func receive(_ data: Data) {
+    buffer.append(data)
+    while let newline = buffer.firstIndex(of: 0x0A) {
+      let line = buffer[buffer.startIndex..<newline]
+      buffer.removeSubrange(buffer.startIndex...newline)
+      if let next = try? JSONDecoder().decode(Status.self, from: line) { status = next }
+    }
+  }
+
+  private func command(_ name: String) { input?.write(Data("{\"t\":\"\(name)\"}\n".utf8)) }
+  func newCode() { command("newCode") }
+  func checkScreen() { command("checkScreen") }
+
+  func stop() {
+    stopping = true
+    process?.terminate()
+  }
+}
+
+let qrImage = { (text: String) -> NSImage in
+  let filter = CIFilter.qrCodeGenerator()
+  filter.message = Data(text.utf8)
+  filter.correctionLevel = "M"
+  guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)) else { return NSImage() }
+  let rep = NSCIImageRep(ciImage: output)
+  let image = NSImage(size: rep.size)
+  image.addRepresentation(rep)
+  return image
+}
+
+// template images: macOS tints them for light/dark menu bars; idle is the ring, connected the solid knob
+let menuBarIcon = { (name: String) -> NSImage in
+  let image = NSImage(named: name) ?? NSImage()
+  image.isTemplate = true
+  return image
+}
+
+let grantAccess = {
+  let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+  _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+  NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+}
+
+let grantScreenRecording = {
+  CGRequestScreenCaptureAccess()
+  NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+}
+
+// a plain Binding instead of @State: the SwiftUI macro plugin ships with Xcode, not the command line tools
+let openAtLogin = Binding<Bool>(
+  get: { SMAppService.mainApp.status == .enabled },
+  set: { enabled in
+    _ = try? enabled ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+    MainActor.assumeIsolated { Server.shared.objectWillChange.send() }
+  })
+
+struct QRCode: View {
+  let text: String
+  var size: CGFloat = 168
+  var body: some View {
+    Image(nsImage: qrImage(text))
+      .interpolation(.none)
+      .resizable()
+      .frame(width: size, height: size)
+      .padding(8)
+      .background(.white, in: RoundedRectangle(cornerRadius: 12))
+  }
+}
+
+// MARK: Welcome window
+
+@MainActor
+final class Welcome: NSObject, ObservableObject, NSWindowDelegate {
+  static let shared = Welcome()
+
+  enum Step: Int, CaseIterable { case hello, accessibility, screen, phone, done }
+
+  // saved, so the window comes back at the same step after macOS's "Quit & Reopen" for Screen Recording
+  @Published var step: Step {
+    didSet { UserDefaults.standard.set(step.rawValue, forKey: "welcomeStep") }
+  }
+  private var window: NSWindow?
+  private var timer: Timer?
+
+  var onboarded: Bool { UserDefaults.standard.bool(forKey: "onboarded") }
+
+  private override init() {
+    step = Step(rawValue: UserDefaults.standard.integer(forKey: "welcomeStep")) ?? .hello
+  }
+
+  func show(at target: Step? = nil) {
+    if let target { step = target }
+    if window == nil {
+      let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 520, height: 600), styleMask: [.titled, .closable, .fullSizeContentView],
+        backing: .buffered, defer: false)
+      window.titlebarAppearsTransparent = true
+      window.title = "Rein"
+      window.isReleasedWhenClosed = false
+      window.delegate = self
+      window.contentViewController = NSHostingController(rootView: WelcomeView(welcome: self, server: Server.shared))
+      window.center()
+      self.window = window
+    }
+    UserDefaults.standard.set(true, forKey: "welcomeOpen")
+    // a menu bar app has no Dock icon; while the window is open it gets one, so it can be found and switched to
+    NSApp.setActivationPolicy(.regular)
+    NSApp.activate(ignoringOtherApps: true)
+    window?.makeKeyAndOrderFront(nil)
+    // Screen Recording can only be read reliably from a fresh process, so the server re-checks while that step shows
+    timer?.invalidate()
+    timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
+      Task { @MainActor in
+        if Welcome.shared.step == .screen { Server.shared.checkScreen() }
+      }
+    }
+  }
+
+  // opening Rein again (Finder, Spotlight) is how people look for it when its menu bar icon is hidden
+  func reopen() {
+    let needsAccess = Server.shared.status?.accessibility == false
+    show(at: needsAccess ? .accessibility : onboarded ? .phone : nil)
+  }
+
+  func finish() {
+    UserDefaults.standard.set(true, forKey: "onboarded")
+    window?.close()
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    timer?.invalidate()
+    UserDefaults.standard.set(false, forKey: "welcomeOpen")
+    NSApp.setActivationPolicy(.accessory)
+  }
+}
+
+struct StepStatus: View {
+  let done: Bool
+  let doneText: String
+  let waitingText: String
+  var body: some View {
+    Label(done ? doneText : waitingText, systemImage: done ? "checkmark.circle.fill" : "circle.dotted")
+      .foregroundStyle(done ? Color.green : Color.secondary)
+      .font(.callout.weight(.medium))
+  }
+}
+
+struct WelcomeView: View {
+  @ObservedObject var welcome: Welcome
+  @ObservedObject var server: Server
+
+  private var status: Status? { server.status }
+  private var inDiskImage: Bool {
+    Bundle.main.bundlePath.contains("AppTranslocation") || Bundle.main.bundlePath.hasPrefix("/Volumes/")
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      HStack(spacing: 6) {
+        ForEach(Welcome.Step.allCases, id: \.rawValue) { step in
+          Capsule().fill(step.rawValue <= welcome.step.rawValue ? Color.accentColor : Color.secondary.opacity(0.25))
+            .frame(height: 4)
+        }
+      }
+      content
+      Spacer(minLength: 0)
+      footer
+    }
+    .padding(.horizontal, 36)
+    .padding(.top, 40)
+    .padding(.bottom, 28)
+    .frame(width: 520, height: 600)
+  }
+
+  @ViewBuilder
+  private var content: some View {
+    switch welcome.step {
+    case .hello: hello
+    case .accessibility: accessibility
+    case .screen: screenRecording
+    case .phone: phone
+    case .done: done
+    }
+  }
+
+  private func heading(_ title: String, _ text: String) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(title).font(.system(size: 26, weight: .bold))
+      Text(text).font(.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  private var hello: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 88, height: 88)
+      heading("Welcome to Rein", "Your phone becomes a trackpad, keyboard and remote for this Mac, and shows you its screen from across the room.")
+      VStack(alignment: .leading, spacing: 10) {
+        Label("Point, click, scroll and type from the couch", systemImage: "hand.point.up.left")
+        Label("Watch and tap the Mac's screen on your phone", systemImage: "rectangle.on.rectangle")
+        Label("Media, slides, your own buttons and a terminal", systemImage: "square.grid.2x2")
+      }
+      .font(.callout)
+      if inDiskImage {
+        Label("Move Rein to Applications first: drag it from the disk image into Applications and open it from there.", systemImage: "exclamationmark.triangle.fill")
+          .foregroundStyle(.orange)
+          .font(.callout)
+      }
+    }
+  }
+
+  private var accessibility: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      heading("Let Rein control this Mac", "macOS asks you once. Rein needs this to move the pointer, click and type for you. Click the button, then turn on Rein in the list.")
+      Button("Open Accessibility Settings", action: grantAccess).controlSize(.large)
+      StepStatus(done: status?.accessibility == true, doneText: "Allowed", waitingText: "Waiting for you to turn on Rein…")
+    }
+  }
+
+  private var screenRecording: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      heading("See this screen on your phone", "Optional. Allow Screen Recording so the Screen view can show this Mac. If macOS offers to Quit & Reopen Rein, accept; you'll come back right here.")
+      Button("Open Screen Recording Settings", action: grantScreenRecording).controlSize(.large)
+      StepStatus(done: status?.screenAccess == true, doneText: "Allowed", waitingText: "Not allowed yet")
+    }
+  }
+
+  private var phone: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      heading("Connect your phone", "Scan with your phone's camera. The page walks it through a one-time setup, then opens the remote.")
+      if let status {
+        HStack(alignment: .top, spacing: 24) {
+          if status.https { QRCode(text: status.setupUrl, size: 180) }
+          VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("Pairing code").font(.caption).foregroundStyle(.secondary)
+              Text(status.code).font(.system(size: 30, weight: .semibold, design: .monospaced)).textSelection(.enabled)
+            }
+            StepStatus(
+              done: !status.clients.isEmpty, doneText: "\(status.clients.first ?? "Phone") connected",
+              waitingText: "Waiting for your phone…")
+            Text("Using the Rein iPhone app instead? Pick \(status.host) and enter the code.")
+              .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        if !status.https {
+          Text("The phone web app is unavailable: Rein couldn't create its certificate.").font(.caption).foregroundStyle(.orange)
+        }
+      } else {
+        ProgressView()
+      }
+    }
+  }
+
+  private var done: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      heading("You're set", "Rein lives in your menu bar: the dial icon at the top right of the screen. Click it for the pairing code, permissions and settings.")
+      if (NSScreen.main?.safeAreaInsets.top ?? 0) > 0 {
+        Label("On a MacBook with a notch, menu bar icons can hide behind it. Open Rein again from Applications or Spotlight to get back here.", systemImage: "info.circle")
+          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
+      Toggle("Open Rein when you log in", isOn: openAtLogin).toggleStyle(.switch)
+    }
+  }
+
+  @ViewBuilder
+  private var footer: some View {
+    HStack {
+      if welcome.step != .hello {
+        Button("Back") { welcome.step = Welcome.Step(rawValue: welcome.step.rawValue - 1) ?? .hello }
+      }
+      Spacer()
+      switch welcome.step {
+      case .accessibility where status?.accessibility != true:
+        Button("Skip for now") { welcome.step = .screen }
+      case .screen where status?.screenAccess != true:
+        Button("Skip") { welcome.step = .phone }
+      case .phone where status?.clients.isEmpty != false:
+        Button("Skip") { welcome.step = .done }
+      default:
+        EmptyView()
+      }
+      primaryButton
+    }
+    .controlSize(.large)
+  }
+
+  @ViewBuilder
+  private var primaryButton: some View {
+    switch welcome.step {
+    case .hello: Button("Get Started") { welcome.step = .accessibility }.keyboardShortcut(.defaultAction)
+    case .accessibility: Button("Continue") { welcome.step = .screen }.disabled(status?.accessibility != true).keyboardShortcut(.defaultAction)
+    case .screen: Button("Continue") { welcome.step = .phone }.disabled(status?.screenAccess != true).keyboardShortcut(.defaultAction)
+    case .phone: Button("Continue") { welcome.step = .done }.disabled(status?.clients.isEmpty != false).keyboardShortcut(.defaultAction)
+    case .done: Button("Done") { welcome.finish() }.keyboardShortcut(.defaultAction)
+    }
+  }
+}
+
+// MARK: Menu bar
+
+struct Panel: View {
+  @ObservedObject var server: Server
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack {
+        Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 22, height: 22)
+        Text("Rein").font(.headline)
+        Spacer()
+        Text(server.status == nil ? "Starting…" : "Running")
+          .font(.caption)
+          .foregroundStyle(server.status == nil ? Color.secondary : Color.green)
+      }
+
+      if let status = server.status {
+        content(status)
+      } else {
+        ProgressView().frame(maxWidth: .infinity)
+      }
+
+      Divider()
+      Toggle("Open at Login", isOn: openAtLogin)
+      HStack {
+        Button("Setup Guide…") { Welcome.shared.show(at: .hello) }
+        Spacer()
+        Button("Quit Rein") {
+          server.stop()
+          NSApp.terminate(nil)
+        }
+      }
+    }
+    .padding(16)
+    .frame(width: 300)
+  }
+
+  @ViewBuilder
+  private func content(_ status: Status) -> some View {
+    Text(status.clients.isEmpty ? "No phone connected" : "Connected: \(status.clients.joined(separator: ", "))")
+      .font(.subheadline)
+      .foregroundStyle(status.clients.isEmpty ? Color.secondary : Color.green)
+
+    if !status.accessibility {
+      HStack {
+        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+        Text("Rein can't control this Mac yet").font(.caption)
+        Spacer()
+        Button("Fix…") { Welcome.shared.show(at: .accessibility) }
+      }
+    }
+
+    VStack(alignment: .leading, spacing: 2) {
+      Text("Pairing code").font(.caption).foregroundStyle(.secondary)
+      HStack {
+        Text(status.code).font(.system(size: 30, weight: .semibold, design: .monospaced)).textSelection(.enabled)
+        Spacer()
+        Button("New code") { server.newCode() }
+      }
+      Text("\(status.host) · \(status.ip)").font(.caption).foregroundStyle(.secondary)
+    }
+
+    Button("Connect a Phone…") { Welcome.shared.show(at: .phone) }
+
+    if !status.screenAccess {
+      HStack {
+        Text("Screen view is off: needs Screen Recording").font(.caption).foregroundStyle(.secondary)
+        Spacer()
+        Button("Fix…") { Welcome.shared.show(at: .screen) }
+      }
+    }
+  }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    let defaults = UserDefaults.standard
+    _ = Server.shared
+    if !defaults.bool(forKey: "onboarded") || defaults.bool(forKey: "welcomeOpen") { Welcome.shared.show() }
+  }
+
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    Welcome.shared.reopen()
+    return false
+  }
+}
+
+@main
+struct ReinApp: App {
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+  @ObservedObject private var server = Server.shared
+
+  var body: some Scene {
+    MenuBarExtra {
+      Panel(server: server)
+    } label: {
+      Image(nsImage: menuBarIcon(server.status?.clients.isEmpty == false ? "menubar-connected" : "menubar-idle"))
+    }
+    .menuBarExtraStyle(.window)
+  }
+}
