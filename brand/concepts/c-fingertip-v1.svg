@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Phone Mouse — Fingertip Pointer</title>
+  <!-- cursor head: rounded triangle, vertical leading edge; the tail is replaced by a fingertip dot on the cursor's axis -->
+  <path fill="#000" stroke="#000" stroke-width="20" stroke-linejoin="round" d="M80,44 L80,164 L172,128 Z"/>
+  <circle cx="160" cy="194" r="30" fill="#000"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Rein — Grip R</title>
+  <!-- stem 40 wide; bowl 96 tall with a semicircular right side r48; counter is a horizontal handle slot (pill r16); leg ~35° -->
+  <rect x="64" y="40" width="40" height="176" fill="#000"/>
+  <path fill="#000" fill-rule="evenodd" d="M64,40 H144 A48,48 0 0 1 144,136 H64 Z M120,72 H132 A16,16 0 0 1 132,104 H120 A16,16 0 0 1 120,72 Z"/>
+  <polygon fill="#000" points="112,120 156,120 212,216 168,216"/>
+</svg>

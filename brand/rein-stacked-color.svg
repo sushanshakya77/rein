@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 285 336" width="285" height="336" role="img" aria-labelledby="title">
+  <title id="title">Rein logo, stacked</title>
+  <path fill="#141414" d="M62.39,104 A80,80 0 1 0 222.39,104 A80,80 0 1 0 62.39,104 Z"/>
+  <path fill="#FF5A1F" d="M175.39,85.14 L190.71,69.82 A10,10 0 0 0 176.57,55.68 L161.25,71 A10,10 0 0 0 175.39,85.14 Z"/>
+  <g transform="translate(24 200) scale(0.55)">
+  <path fill="#141414" fill-rule="evenodd" d="M0,40 H32 V208 H0 Z"/>
+  <path fill="#141414" fill-rule="evenodd" d="M0,40 H56 A48,48 0 0 1 56,136 H0 Z M32,72 H56 A16,16 0 0 1 56,104 H32 Z"/>
+  <path fill="#141414" fill-rule="evenodd" d="M46,120 H81.6 L124.52,208 H88.92 Z"/>
+  <path fill="#141414" fill-rule="evenodd" d="M240.36,191.84 A62,62 0 1 1 256.42,164 L224.24,164 A32,32 0 1 0 219.15,170.63 Z"/>
+  <path fill="#141414" fill-rule="evenodd" d="M156.52,140 H242.52 V164 H156.52 Z"/>
+  <path fill="#141414" fill-rule="evenodd" d="M276.52,88 H308.52 V208 H276.52 Z"/>
+  <path fill="#141414" fill-rule="evenodd" d="M273.52,54 A19,19 0 1 0 311.52,54 A19,19 0 1 0 273.52,54 Z"/>
+  <path fill="#141414" fill-rule="evenodd" d="M326.52,208 V140 A52,52 0 0 1 430.52,140 V208 H398.52 V140 A20,20 0 0 0 358.52,140 V208 Z"/>
+  <path fill="#141414" fill-rule="evenodd" d="M326.52,88 H358.52 V208 H326.52 Z"/>
+  </g>
+</svg>

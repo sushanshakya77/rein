@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="title">
+  <title id="title">Rein macOS icon</title>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#141414"/>
+  <path fill="#F5F5F2" d="M268,512 A244,244 0 1 0 756,512 A244,244 0 1 0 268,512 Z"/>
+  <path fill="#FF5A1F" d="M612.64,454.49 L659.37,407.76 A30.5,30.5 0 0 0 616.24,364.63 L569.51,411.36 A30.5,30.5 0 0 0 612.64,454.49 Z"/>
+</svg>

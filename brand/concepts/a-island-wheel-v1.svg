@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Phone Mouse — Island Wheel</title>
+  <!-- phone body 104x208 r40; slit 8 wide from the top edge into a vertical island pill 24x52 r12; home bar as a hole -->
+  <path fill="#000" fill-rule="evenodd" d="M132,24 H140 A40,40 0 0 1 180,64 V192 A40,40 0 0 1 140,232 H116 A40,40 0 0 1 76,192 V64 A40,40 0 0 1 116,24 H124 V60.69 A12,12 0 0 0 116,72 V100 A12,12 0 0 0 140,100 V72 A12,12 0 0 0 132,60.69 Z M112,206 H144 A6,6 0 0 1 144,218 H112 A6,6 0 0 1 112,206 Z"/>
+</svg>

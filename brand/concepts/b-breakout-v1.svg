@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Phone Mouse — Breakout</title>
+  <!-- phone frame r36 stroke 20, open at the top-left corner; cursor inside aims out through the gap -->
+  <path fill="none" stroke="#000" stroke-width="20" stroke-linecap="round" d="M124,32 H156 A36,36 0 0 1 192,68 V188 A36,36 0 0 1 156,224 H100 A36,36 0 0 1 64,188 V104"/>
+  <path fill="#000" stroke="#000" stroke-width="10" stroke-linejoin="round" d="M78,46 L78,158 L104,134 L122,174 L142,165 L124,126 L160,126 Z"/>
+</svg>

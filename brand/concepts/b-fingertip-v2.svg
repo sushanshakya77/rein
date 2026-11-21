@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Rein — Fingertip Pointer</title>
+  <!-- classic pointer head: vertical leading edge, 45° top edge; tilted -15° so it reads as pointing, not as play; the tail becomes a fingertip dot -->
+  <g transform="rotate(-15 128 128)">
+    <path fill="#000" stroke="#000" stroke-width="10" stroke-linejoin="round" d="M88,36 L88,164 L178,126 Z"/>
+    <circle cx="158" cy="200" r="27" fill="#000"/>
+  </g>
+</svg>

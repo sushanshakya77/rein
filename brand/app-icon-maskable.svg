@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="title">
+  <title id="title">Rein app icon, maskable</title>
+  <rect width="1024" height="1024" fill="#141414"/>
+  <path fill="#F5F5F2" d="M252,512 A260,260 0 1 0 772,512 A260,260 0 1 0 252,512 Z"/>
+  <path fill="#FF5A1F" d="M619.24,450.72 L669.04,400.93 A32.5,32.5 0 0 0 623.07,354.96 L573.28,404.76 A32.5,32.5 0 0 0 619.24,450.72 Z"/>
+</svg>

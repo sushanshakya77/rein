@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Rein — Dial</title>
+  <!-- knob r96; indicator = phone-shaped pill hole 20 wide, from radius 32 to 80, turned up to 45° -->
+  <path fill="#000" fill-rule="evenodd" d="M32,128 A96,96 0 1 0 224,128 A96,96 0 1 0 32,128 Z M164.77,105.37 L184.57,85.57 A10,10 0 0 0 170.43,71.43 L150.63,91.23 A10,10 0 0 0 164.77,105.37 Z"/>
+</svg>
