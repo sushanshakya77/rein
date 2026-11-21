@@ -139,7 +139,7 @@ const tools = reinTools({
   changed: (what) => (what === "buttons" ? broadcast({ t: "buttons", buttons: buttons.all() }) : setTimeout(() => attempt(refreshVolume()), 150)),
 })
 
-const assistant = startAssistant({ dir: join(DATA, "chats"), host: HOST, tools, broadcast })
+const assistant = startAssistant({ dir: join(DATA, "chats"), host: HOST, tools, aiHelper: join(dirname(HELPER), "ai"), broadcast })
 
 const dispatch = async (cmd: Command, ws: WebSocket) => {
   if (isInputCommand(cmd)) {
@@ -225,6 +225,7 @@ const authorize = (ws: WebSocket, name: string) => {
   send(ws, { t: "buttons", buttons: buttons.all() })
   send(ws, assistant.info())
   send(ws, assistant.list())
+  assistant.refresh()
   volume ? send(ws, { t: "volume", ...volume }) : attempt(refreshVolume())
   ws.on("message", (data) => {
     const cmd = parse(data)
@@ -310,6 +311,7 @@ const shutdown = () => {
   helper.stop()
   terminal.stop()
   screen.stop()
+  assistant.close()
   process.exit(0)
 }
 process.on("SIGINT", shutdown)
