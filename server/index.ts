@@ -90,12 +90,18 @@ const checkScreenAccess = () => execFile(SCREEN, ["--check"], (_err, stdout) => 
 const screen = startScreen<WebSocket>(SCREEN, send, setScreenAccess)
 
 const appWaiters: ((running: string[]) => void)[] = []
+// app icons never change while Rein runs, so each is drawn by the helper once
+const appIcons = new Map<string, string | undefined>()
 
 const helper = startHelper(HELPER, (event) => {
   if (event.t === "clipboard") return broadcast(event)
   if (event.t === "apps") {
     appWaiters.splice(0).forEach((resolve) => resolve(event.running))
     return broadcast({ t: "apps", running: event.running, installed })
+  }
+  if (event.t === "icon") {
+    appIcons.set(event.app, event.data)
+    return broadcast({ t: "appIcon", app: event.app, data: event.data })
   }
   accessibility = event.trusted
   broadcast(stateMessage())
@@ -207,6 +213,9 @@ const dispatch = async (cmd: Command, ws: WebSocket) => {
       return assistant.reply(cmd.chat, cmd.tool, cmd.answer)
     case "assistantDelete":
       return assistant.remove(cmd.chat)
+    case "appIcon":
+      if (appIcons.has(cmd.app)) return send(ws, { t: "appIcon", app: cmd.app, data: appIcons.get(cmd.app) })
+      return helper.send({ t: "icon", app: cmd.app })
   }
 }
 

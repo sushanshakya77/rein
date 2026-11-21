@@ -19,7 +19,7 @@ export type Answer = "allow" | "deny" | "always"
 
 export type AssistantItem =
   | { kind: "user"; id: string; text: string }
-  | { kind: "text"; id: string; text: string }
+  | { kind: "text"; id: string; text: string; engine?: Engine }
   | { kind: "tool"; id: string; name: string; input: Record<string, unknown>; status: ToolStatus; output?: string; image?: string }
   | { kind: "error"; id: string; text: string }
 
@@ -66,6 +66,7 @@ export type SystemCommand =
   | { t: "assistantStop"; chat: string }
   | { t: "assistantReply"; chat: string; tool: string; answer: Answer }
   | { t: "assistantDelete"; chat: string }
+  | { t: "appIcon"; app: string }
 
 export type Command = InputCommand | SystemCommand
 
@@ -89,6 +90,8 @@ export type ServerMessage =
   | { t: "assistantItem"; chat: string; item: AssistantItem }
   | { t: "assistantDelta"; chat: string; id: string; text: string }
   | { t: "assistantStatus"; chat: string; status: ChatStatus }
+  // data is a PNG in base64, missing when the Mac has no app by that name
+  | { t: "appIcon"; app: string; data?: string }
 
 export type ScreenInfo = { t: "screenInfo"; display: number; index: number; count: number; width: number; height: number }
 export type VideoConfig = { t: "videoConfig"; codec: string; description: string; width: number; height: number }

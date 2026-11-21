@@ -5,6 +5,7 @@ import {
   Video, Zap, type LucideIcon,
 } from "lucide-react"
 import type { ButtonAction, CustomButton, Modifier } from "shared"
+import { AppIcon } from "@/components/AppIcon"
 import { SortableList } from "@/components/SortableList"
 import { Button } from "@/components/ui/button"
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer"
@@ -318,7 +319,7 @@ const RecentRow = () => {
           const Icon = button ? buttonIcon(button) : item.kind === "shortcut" ? Zap : AppWindow
           return (
             <Button key={`${item.kind}:${item.id}`} variant="secondary" size="sm" className="max-w-160 shrink-0" onClick={() => recent.run(item)}>
-              <Icon /> <span className="truncate">{label(item)}</span>
+              {item.kind === "app" ? <AppIcon app={item.id} fallback={<Icon />} className="size-20" /> : <Icon />} <span className="truncate">{label(item)}</span>
             </Button>
           )
         })}

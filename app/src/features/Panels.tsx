@@ -9,6 +9,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { AppIcon } from "@/components/AppIcon"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs"
@@ -151,7 +152,7 @@ export const AppsPanel = () => {
       <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Open an app…" />
       {matches.map((app) => (
         <Button key={app} variant="ghost" className="justify-start" onClick={() => (open(app), setQuery(""))}>
-          <AppWindow /> {app}
+          <AppIcon app={app} fallback={<AppWindow />} className="size-24" /> {app}
         </Button>
       ))}
       <p className="text-compact-bold text-text-secondary">Running</p>
@@ -159,7 +160,7 @@ export const AppsPanel = () => {
         {remote.apps.running.map((app) => (
           <div key={app} className="flex items-center gap-8">
             <Button variant="secondary" className="flex-1 justify-start" onClick={() => open(app)}>
-              <Expand /> {app}
+              <AppIcon app={app} fallback={<Expand />} className="size-24" /> {app}
             </Button>
             <Button variant="ghost" size="icon-md" aria-label={`Quit ${app}`} onClick={() => (remote.send({ t: "quit", app }, true), setTimeout(() => remote.send({ t: "apps" }), 800))}>
               <X />

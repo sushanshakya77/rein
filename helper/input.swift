@@ -149,6 +149,28 @@ let setClipboard = { (text: String) in
 
 let mouseButton = { (value: Any?) -> CGMouseButton in value as? String == "right" ? .right : .left }
 
+let appFolders = ["/Applications", "/Applications/Utilities", "/System/Applications", "/System/Applications/Utilities", NSHomeDirectory() + "/Applications"]
+let iconSize = 64
+
+// the phone shows these beside app names; a running app's own icon also covers apps installed elsewhere
+let appIcon = { (name: String) in
+  let running = regularApps().first { $0.localizedName?.caseInsensitiveCompare(name) == .orderedSame }
+  let path = appFolders.map { "\($0)/\(name).app" }.first { FileManager.default.fileExists(atPath: $0) }
+  // Safari and other system apps are symlinks in /Applications, which would add an alias arrow to the icon
+  let resolved = path.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
+  guard let image = running?.icon ?? resolved.map({ NSWorkspace.shared.icon(forFile: $0) }),
+        let rep = NSBitmapImageRep(
+          bitmapDataPlanes: nil, pixelsWide: iconSize, pixelsHigh: iconSize, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+          isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+  else { return emit(["t": "icon", "app": name]) }
+  NSGraphicsContext.saveGraphicsState()
+  NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+  image.draw(in: NSRect(x: 0, y: 0, width: iconSize, height: iconSize))
+  NSGraphicsContext.restoreGraphicsState()
+  guard let png = rep.representation(using: .png, properties: [:]) else { return emit(["t": "icon", "app": name]) }
+  emit(["t": "icon", "app": name, "data": png.base64EncodedString()])
+}
+
 let handle = { (line: String) in
   guard let data = line.data(using: .utf8),
         let message = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
@@ -169,6 +191,7 @@ let handle = { (line: String) in
   case "apps": DispatchQueue.main.async { emit(["t": "apps", "running": regularApps().compactMap(\.localizedName)]) }
   case "activate": DispatchQueue.main.async { regularApps().first { $0.localizedName == string("app") }?.activate() }
   case "quit": DispatchQueue.main.async { regularApps().first { $0.localizedName == string("app") }?.terminate() }
+  case "icon": DispatchQueue.main.async { appIcon(string("app")) }
   default: break
   }
 }

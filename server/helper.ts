@@ -6,6 +6,7 @@ export type HelperEvent =
   | { t: "clipboard"; text: string }
   | { t: "accessibility"; trusted: boolean }
   | { t: "apps"; running: string[] }
+  | { t: "icon"; app: string; data?: string }
 
 export const startHelper = (path: string, onEvent: (event: HelperEvent) => void) => {
   let proc: ChildProcessWithoutNullStreams
@@ -20,7 +21,7 @@ export const startHelper = (path: string, onEvent: (event: HelperEvent) => void)
   start()
 
   return {
-    send: (cmd: InputCommand) => proc.stdin.writable && proc.stdin.write(`${JSON.stringify(cmd)}\n`),
+    send: (cmd: InputCommand | { t: "icon"; app: string }) => proc.stdin.writable && proc.stdin.write(`${JSON.stringify(cmd)}\n`),
     stop: () => {
       stopped = true
       proc.kill()
