@@ -23,12 +23,15 @@ final class Server: ObservableObject {
   static let shared = Server()
 
   @Published var status: Status?
+  @Published private(set) var paused = UserDefaults.standard.bool(forKey: "paused")
   private var process: Process?
   private var input: FileHandle?
   private var buffer = Data()
   private var stopping = false
 
-  private init() { start() }
+  private init() {
+    if !paused { start() }
+  }
 
   func start() {
     guard let resources = Bundle.main.resourceURL else { return }
@@ -52,9 +55,10 @@ final class Server: ObservableObject {
       let data = handle.availableData
       Task { @MainActor in self?.receive(data) }
     }
-    proc.terminationHandler = { [weak self] _ in
+    proc.terminationHandler = { [weak self] ended in
       Task { @MainActor in
-        guard let self, !self.stopping else { return }
+        // a paused or replaced server must not be brought back
+        guard let self, !self.stopping, self.process === ended else { return }
         self.status = nil
         try? await Task.sleep(for: .seconds(1))
         self.start()
@@ -85,6 +89,26 @@ final class Server: ObservableObject {
     input?.write(json + Data("\n".utf8))
   }
 
+  // stopping node also ends its helpers, the Bonjour advert and caffeinate, so a paused Rein costs nothing
+  func pause() {
+    guard !paused else { return }
+    paused = true
+    UserDefaults.standard.set(true, forKey: "paused")
+    let old = process
+    process = nil
+    input = nil
+    buffer.removeAll()
+    status = nil
+    old?.terminate()
+  }
+
+  func resume() {
+    guard paused else { return }
+    paused = false
+    UserDefaults.standard.set(false, forKey: "paused")
+    start()
+  }
+
   func stop() {
     stopping = true
     process?.terminate()
@@ -108,6 +132,16 @@ let menuBarIcon = { (name: String) -> NSImage in
   image.isTemplate = true
   return image
 }
+
+let pausedIcon = { () -> NSImage in
+  let idle = menuBarIcon("menubar-idle")
+  let image = NSImage(size: idle.size, flipped: false) { rect in
+    idle.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 0.4)
+    return true
+  }
+  image.isTemplate = true
+  return image
+}()
 
 let grantAccess = {
   let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
@@ -163,6 +197,7 @@ final class Welcome: NSObject, ObservableObject, NSWindowDelegate {
   }
 
   func show(at target: Step? = nil) {
+    Server.shared.resume()
     if let target { step = target }
     if window == nil {
       let window = NSWindow(
@@ -558,12 +593,14 @@ struct Panel: View {
         Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 22, height: 22)
         Text("Rein").font(.headline)
         Spacer()
-        Text(server.status == nil ? "Starting…" : "Running")
+        Text(server.paused ? "Paused" : server.status == nil ? "Starting…" : "Running")
           .font(.caption)
           .foregroundStyle(server.status == nil ? Color.secondary : Color.green)
       }
 
-      if let status = server.status {
+      if server.paused {
+        paused
+      } else if let status = server.status {
         content(status)
       } else {
         ProgressView().frame(maxWidth: .infinity)
@@ -575,6 +612,7 @@ struct Panel: View {
         Button("Setup Guide…") { Welcome.shared.show(at: .hello) }
         Button("AI…") { AIKeys.shared.show() }
         Spacer()
+        if !server.paused { Button("Pause") { server.pause() } }
         Button("Quit Rein") {
           server.stop()
           NSApp.terminate(nil)
@@ -583,6 +621,16 @@ struct Panel: View {
     }
     .padding(16)
     .frame(width: 300)
+  }
+
+  private var paused: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text("Phones can't connect and Rein uses no resources until you resume.")
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+      Button("Resume") { server.resume() }.controlSize(.large).keyboardShortcut(.defaultAction)
+    }
   }
 
   @ViewBuilder
@@ -644,7 +692,7 @@ struct ReinApp: App {
     MenuBarExtra {
       Panel(server: server)
     } label: {
-      Image(nsImage: menuBarIcon(server.status?.clients.isEmpty == false ? "menubar-connected" : "menubar-idle"))
+      Image(nsImage: server.paused ? pausedIcon : menuBarIcon(server.status?.clients.isEmpty == false ? "menubar-connected" : "menubar-idle"))
     }
     .menuBarExtraStyle(.window)
   }
